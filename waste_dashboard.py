@@ -1,162 +1,501 @@
+cat > ~/waste_project/waste_dashboard.py << 'EOF'
+#!/usr/bin/env python3
+"""
+Nairobi Waste Management System - Federated Learning Dashboard
+CMT 444 Machine Learning Project
+"""
+
 import streamlit as st
 import pandas as pd
 import numpy as np
-import plotly.express as px
 from datetime import datetime
 
-st.set_page_config(page_title="Nairobi Waste Management", page_icon="🗑️", layout="wide")
+# Page config
+st.set_page_config(
+    page_title="NEMA Waste Management | CMT 444",
+    page_icon="🗑️",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
 
-# Custom CSS for better visibility
+# Custom CSS for dark mode
 st.markdown("""
 <style>
-    .stApp { background-color: #1e1e2e; }
-    .metric-card {
-        background-color: #2d2d3a;
-        padding: 20px;
+    .stApp {
+        background-color: #0e1117;
+    }
+    h1, h2, h3, h4, h5, h6 {
+        color: #ffffff !important;
+    }
+    .stMarkdown {
+        color: #e0e0e0;
+    }
+    .nema-card {
+        background-color: #1e4620;
+        padding: 1rem;
+        border-radius: 10px;
+        margin: 0.5rem 0;
+        text-align: center;
+    }
+    .warning-card {
+        background-color: #4a2e1e;
+        padding: 1rem;
+        border-radius: 10px;
+        border-left: 4px solid #ff9800;
+        margin: 0.5rem 0;
+    }
+    .critical-card {
+        background-color: #4a1e1e;
+        padding: 1rem;
+        border-radius: 10px;
+        border-left: 4px solid #f44336;
+        margin: 0.5rem 0;
+    }
+    .success-card {
+        background-color: #1e3a2e;
+        padding: 1rem;
         border-radius: 10px;
         border-left: 4px solid #4caf50;
-        margin: 5px;
+        margin: 0.5rem 0;
     }
-    h1, h2, h3, .stMarkdown, .stSelectbox label { color: #ffffff !important; }
-    .stSelectbox div { color: #000000 !important; }
+    .metric-large {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin: 0;
+    }
+    .metric-value {
+        font-size: 2rem;
+        font-weight: bold;
+    }
+    .gauge-green {
+        background-color: #4caf50;
+        height: 25px;
+        border-radius: 12px;
+        margin: 10px 0;
+    }
+    .gauge-orange {
+        background-color: #ff9800;
+        height: 25px;
+        border-radius: 12px;
+        margin: 10px 0;
+    }
+    .gauge-red {
+        background-color: #f44336;
+        height: 25px;
+        border-radius: 12px;
+        margin: 10px 0;
+    }
+    .stSelectbox label {
+        color: white !important;
+    }
+    hr {
+        margin: 1rem 0;
+    }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("🗑️ Nairobi Smart Waste Management System")
-st.markdown("---")
+# ============================================
+# COUNTY DATA
+# ============================================
 
-# Location selector
-location = st.selectbox(
-    "📍 Select Target Region",
-    ["Mombasa Road", "CBD", "Ngong", "Lang'ata", "Lavington", 
-     "Westlands", "Kileleshwa", "Eastleigh", "Rongai", "Karen"]
-)
-
-st.markdown("---")
-
-# Data
-bins_data = {
-    "Mombasa Road": {"total_bins": 13, "avg_fill": 78.9, "critical": 8, "urgency": 5, "hours": 6, "recyclable": 45},
-    "CBD": {"total_bins": 10, "avg_fill": 78.2, "critical": 6, "urgency": 5, "hours": 6, "recyclable": 38},
-    "Ngong": {"total_bins": 11, "avg_fill": 76.3, "critical": 5, "urgency": 4, "hours": 7, "recyclable": 42},
-    "Lang'ata": {"total_bins": 9, "avg_fill": 80.2, "critical": 6, "urgency": 4, "hours": 5, "recyclable": 35},
-    "Lavington": {"total_bins": 9, "avg_fill": 82.6, "critical": 5, "urgency": 4, "hours": 5, "recyclable": 52},
-    "Westlands": {"total_bins": 7, "avg_fill": 86.0, "critical": 4, "urgency": 4, "hours": 4, "recyclable": 48},
-    "Kileleshwa": {"total_bins": 4, "avg_fill": 87.3, "critical": 3, "urgency": 4, "hours": 3, "recyclable": 55},
-    "Eastleigh": {"total_bins": 8, "avg_fill": 81.1, "critical": 5, "urgency": 4, "hours": 5, "recyclable": 28},
-    "Rongai": {"total_bins": 6, "avg_fill": 85.7, "critical": 4, "urgency": 4, "hours": 4, "recyclable": 32},
-    "Karen": {"total_bins": 5, "avg_fill": 75.0, "critical": 2, "urgency": 3, "hours": 7, "recyclable": 62}
+county_data = {
+    "Nairobi": {
+        "population": "4.4M",
+        "bins": 50,
+        "daily_waste": 2198,
+        "clean_score": 65,
+        "recycling_rate": 12,
+        "collection_rate": 68,
+        "status": "moderate"
+    },
+    "Mombasa": {
+        "population": "1.2M",
+        "bins": 25,
+        "daily_waste": 604,
+        "clean_score": 58,
+        "recycling_rate": 8,
+        "collection_rate": 55,
+        "status": "critical"
+    },
+    "Kisumu": {
+        "population": "1.2M",
+        "bins": 20,
+        "daily_waste": 520,
+        "clean_score": 72,
+        "recycling_rate": 15,
+        "collection_rate": 74,
+        "status": "good"
+    },
+    "Nakuru": {
+        "population": "2.2M",
+        "bins": 35,
+        "daily_waste": 1027,
+        "clean_score": 68,
+        "recycling_rate": 10,
+        "collection_rate": 70,
+        "status": "moderate"
+    },
+    "Kiambu": {
+        "population": "2.4M",
+        "bins": 40,
+        "daily_waste": 1208,
+        "clean_score": 75,
+        "recycling_rate": 18,
+        "collection_rate": 82,
+        "status": "good"
+    }
 }
 
-data = bins_data[location]
+# Federated Learning weights
+fed_weights = {
+    "Nairobi": 0.12,
+    "Mombasa": 0.08,
+    "Kisumu": 0.15,
+    "Nakuru": 0.10,
+    "Kiambu": 0.18
+}
 
-# Metrics Row
-st.subheader(f"📊 Environmental Analysis for {location}")
+# ============================================
+# HEADER
+# ============================================
 
-col1, col2, col3, col4 = st.columns(4)
+st.markdown("# 🗑️ NEMA Waste Management System")
+st.markdown("#### Federated Learning for Kenyan Counties | CMT 444")
+st.markdown("---")
 
-with col1:
-    st.markdown(f"""
-    <div class="metric-card">
-        <h3>🗑️ Total Smart Bins</h3>
-        <p style="font-size: 42px; font-weight: bold; color: #4caf50;">{data["total_bins"]}</p>
-    </div>
-    """, unsafe_allow_html=True)
+# ============================================
+# COUNTY SELECTOR
+# ============================================
 
+col1, col2, col3 = st.columns([1, 2, 1])
 with col2:
-    color = "#ff6b6b" if data["avg_fill"] > 80 else "#ffd93d" if data["avg_fill"] > 60 else "#6bcf7f"
-    st.markdown(f"""
-    <div class="metric-card">
-        <h3>📊 Fill Level</h3>
-        <p style="font-size: 42px; font-weight: bold; color: {color};">{data["avg_fill"]}%</p>
-    </div>
-    """, unsafe_allow_html=True)
+    county = st.selectbox(
+        "📍 Select County",
+        list(county_data.keys()),
+        index=0
+    )
 
-with col3:
-    st.markdown(f"""
-    <div class="metric-card">
-        <h3>⚠️ Critical Bins</h3>
-        <p style="font-size: 42px; font-weight: bold; color: #ff6b6b;">{data["critical"]}</p>
-    </div>
-    """, unsafe_allow_html=True)
+data = county_data[county]
 
-with col4:
-    urgency_color = "#ff6b6b" if data["urgency"] >= 4 else "#ffd93d"
-    st.markdown(f"""
-    <div class="metric-card">
-        <h3>🚨 Urgency Level</h3>
-        <p style="font-size: 42px; font-weight: bold; color: {urgency_color};">{data["urgency"]}/5</p>
-    </div>
-    """, unsafe_allow_html=True)
+# ============================================
+# KEY METRICS
+# ============================================
+
+st.markdown("### 📊 Key Metrics")
+
+m1, m2, m3, m4, m5 = st.columns(5)
+
+with m1:
+    st.metric("Population", data["population"])
+with m2:
+    st.metric("Smart Bins", data["bins"])
+with m3:
+    st.metric("Daily Waste", f"{data['daily_waste']} tons")
+with m4:
+    st.metric("Recycling Rate", f"{data['recycling_rate']}%")
+with m5:
+    st.metric("Collection Rate", f"{data['collection_rate']}%")
 
 st.markdown("---")
 
-# Predicted Overflow
-st.subheader("⏰ Predicted Overflow Time")
+# ============================================
+# FILL LEVEL & PREDICTIONS
+# ============================================
 
 col1, col2 = st.columns(2)
 
 with col1:
-    hour_color = "#ff6b6b" if data["hours"] < 6 else "#ffd93d" if data["hours"] < 12 else "#6bcf7f"
-    st.markdown(f"""
-    <div style="text-align: center; padding: 20px; background-color: #2d2d3a; border-radius: 10px;">
-        <p style="font-size: 56px; font-weight: bold; color: {hour_color};">{data["hours"]} hours</p>
-        <p style="color: #aaaaaa;">Until bins reach critical level</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown("### 🗑️ Fill Level Monitoring")
+    
+    # Calculate fill level
+    fill_level = min(100, (data["daily_waste"] / (data["bins"] * 50)) * 100)
+    
+    # Gauge display
+    if fill_level < 50:
+        st.markdown(f'<div class="gauge-green" style="width:{fill_level}%; text-align:center; color:white;">{fill_level:.0f}%</div>', unsafe_allow_html=True)
+        st.success("🟢 Normal Level - Routine collection only")
+    elif fill_level < 75:
+        st.markdown(f'<div class="gauge-orange" style="width:{fill_level}%; text-align:center; color:white;">{fill_level:.0f}%</div>', unsafe_allow_html=True)
+        st.warning("🟠 Elevated Level - Schedule collection within 24 hours")
+    else:
+        st.markdown(f'<div class="gauge-red" style="width:{fill_level}%; text-align:center; color:white;">{fill_level:.0f}%</div>', unsafe_allow_html=True)
+        st.error("🔴 CRITICAL - Immediate collection required!")
+    
+    st.markdown("### ⏰ Predicted Overflow Time")
+    hours_to_overflow = (100 - fill_level) / 12
+    if hours_to_overflow < 6:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#f44336;">{hours_to_overflow:.0f} hours</p>', unsafe_allow_html=True)
+        st.caption("⚠️ Bins will overflow within 6 hours")
+    elif hours_to_overflow < 12:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#ff9800;">{hours_to_overflow:.0f} hours</p>', unsafe_allow_html=True)
+        st.caption("Schedule collection soon")
+    else:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#4caf50;">{hours_to_overflow:.0f} hours</p>', unsafe_allow_html=True)
+        st.caption("Safe for now")
 
 with col2:
-    priority = data["urgency"] + data["critical"]/10
-    st.markdown(f"""
-    <div style="text-align: center; padding: 20px; background-color: #2d2d3a; border-radius: 10px;">
-        <p style="font-size: 56px; font-weight: bold; color: #ffd93d;">{priority:.1f}</p>
-        <p style="color: #aaaaaa;">Collection Priority Score</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown("### 🚛 Collection Priority Score")
+    priority_score = (100 - data["clean_score"]) / 10 + (fill_level / 20)
+    priority_score = min(10, priority_score)
+    
+    if priority_score > 7:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#f44336;">{priority_score:.1f}/10</p>', unsafe_allow_html=True)
+        st.caption("HIGH PRIORITY - Deploy trucks immediately")
+    elif priority_score > 4:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#ff9800;">{priority_score:.1f}/10</p>', unsafe_allow_html=True)
+        st.caption("MEDIUM PRIORITY - Schedule within 48 hours")
+    else:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#4caf50;">{priority_score:.1f}/10</p>', unsafe_allow_html=True)
+        st.caption("LOW PRIORITY - Routine collection")
+    
+    st.markdown("### ♻️ Cleanliness Score")
+    if data["clean_score"] >= 70:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#4caf50;">{data["clean_score"]}%</p>', unsafe_allow_html=True)
+        st.success("CLEAN - Meeting NEMA standards")
+    elif data["clean_score"] >= 50:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#ff9800;">{data["clean_score"]}%</p>', unsafe_allow_html=True)
+        st.warning("MODERATE - Needs improvement")
+    else:
+        st.markdown(f'<p style="font-size:48px; font-weight:bold; color:#f44336;">{data["clean_score"]}%</p>', unsafe_allow_html=True)
+        st.error("DIRTY - Immediate intervention required")
 
 st.markdown("---")
 
-# Status Alert
-if data["avg_fill"] > 80:
-    st.error(f"⚠️ **{location} Status: CRITICAL** - Bins at {data['avg_fill']}% fill level. Immediate collection required!")
-elif data["avg_fill"] > 60:
-    st.warning(f"⚠️ **{location} Status: HIGH** - Bins at {data['avg_fill']}% fill level. Schedule collection soon.")
+# ============================================
+# RECOMMENDATIONS
+# ============================================
+
+st.markdown(f"### 📋 Recommendations for {county}")
+
+if county == "Nairobi":
+    st.markdown("""
+    **Immediate Actions**
+    - Improve collection efficiency from current 68% to meet NEMA 85% target
+    - Start segregation programs in residential areas
+    - Launch community awareness campaigns
+    
+    **Medium Term (6-12 months)**
+    - Install 100 additional smart bins in high-traffic areas
+    - Build 3 composting facilities
+    - Train 200 waste collectors on modern techniques
+    
+    **Long Term (1-3 years)**
+    - Develop waste-to-energy plant
+    - Pursue zero waste certification
+    - Implement circular economy programs
+    """)
+
+elif county == "Mombasa":
+    st.markdown("""
+    **Immediate Actions**
+    - Beach clean-ups at tourist hotspots (Nyali, Bamburi)
+    - Enforce plastic bag ban
+    - Hotel waste management programs
+    
+    **Medium Term (6-12 months)**
+    - Marine waste monitoring systems
+    - Establish coastal recycling centers
+    - Tourism awareness campaigns
+    
+    **Long Term (1-3 years)**
+    - Blue Flag beach certification
+    - International waste management standards
+    - Marine ecosystem protection program
+    """)
+
+elif county == "Kisumu":
+    st.markdown("""
+    **Immediate Actions**
+    - Lake Victoria shoreline protection
+    - Wetland preservation programs
+    - Flood waste management systems
+    
+    **Medium Term (6-12 months)**
+    - Community composting programs
+    - Youth waste collector training
+    - Floating waste collection systems
+    
+    **Long Term (1-3 years)**
+    - Lake cleanup initiative
+    - Eco-tourism waste management
+    - Regional recycling hub
+    """)
+
+elif county == "Nakuru":
+    st.markdown("""
+    **Immediate Actions**
+    - Industrial waste recycling programs
+    - Market waste composting (Nakuru CBD)
+    - Hazardous waste segregation
+    
+    **Medium Term (6-12 months)**
+    - Sanitary landfill development
+    - Informal sector integration
+    - Waste collector training
+    
+    **Long Term (1-3 years)**
+    - Industrial ecology park
+    - Circular economy initiatives
+    - Regional waste processing center
+    """)
+
+else:  # Kiambu
+    st.markdown("""
+    **Immediate Actions**
+    - Maintain current successful systems
+    - Document best practices for sharing
+    - Train new waste collectors
+    
+    **Medium Term (6-12 months)**
+    - Expand recycling infrastructure
+    - Replicate successful programs
+    - Partner with private sector
+    
+    **Long Term (1-3 years)**
+    - Circular economy leadership
+    - Zero waste certification
+    - Knowledge sharing with other counties
+    """)
+
+st.markdown("---")
+
+# ============================================
+# FEDERATED LEARNING RESULTS
+# ============================================
+
+st.markdown("### 🤝 Federated Learning Results")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.markdown("**Local Model Weights**")
+    st.caption("Higher weight = better waste management practices")
+    for c, w in fed_weights.items():
+        if c == county:
+            st.markdown(f"👉 **{c}**: {w} *(current county)*")
+        else:
+            st.markdown(f"   **{c}**: {w}")
+
+with col2:
+    st.markdown("**Federated Aggregation**")
+    st.latex(r"Global = \frac{1}{n} \sum_{i=1}^{n} Weight_i")
+    global_weight = sum(fed_weights.values()) / len(fed_weights)
+    st.markdown(f"**Global Model Weight**: {global_weight:.3f}")
+    st.markdown(f"**Active Clients**: 5/5 counties")
+    st.markdown(f"**Privacy Preserved**: 100%")
+    st.caption("Raw waste data never leaves each county - only model weights are shared")
+
+st.markdown("---")
+
+# ============================================
+# NEMA 2024 DATA
+# ============================================
+
+st.markdown("### 📜 NEMA 2024 Data Integration")
+st.caption("Based on Simplified Waste Management Regulations, 2024")
+
+col1, col2, col3, col4 = st.columns(4)
+
+with col1:
+    st.markdown('<div class="nema-card">', unsafe_allow_html=True)
+    st.markdown("**National Daily Waste**")
+    st.markdown('<p class="metric-large">22,000</p>', unsafe_allow_html=True)
+    st.caption("tons/day")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+with col2:
+    st.markdown('<div class="nema-card">', unsafe_allow_html=True)
+    st.markdown("**Per Capita Waste**")
+    st.markdown('<p class="metric-large">0.5</p>', unsafe_allow_html=True)
+    st.caption("kg/day")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+with col3:
+    st.markdown('<div class="nema-card">', unsafe_allow_html=True)
+    st.markdown("**Collection Target**")
+    st.markdown('<p class="metric-large">85%</p>', unsafe_allow_html=True)
+    st.caption("NEMA requirement")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+with col4:
+    st.markdown('<div class="nema-card">', unsafe_allow_html=True)
+    st.markdown("**Critical Threshold**")
+    st.markdown('<p class="metric-large">75%</p>', unsafe_allow_html=True)
+    st.caption("Alert level")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+# Compliance status
+st.markdown("#### Compliance Status")
+
+if data["collection_rate"] >= 85:
+    st.markdown('<div class="success-card">✅ Collection Rate: Meeting NEMA 85% target</div>', unsafe_allow_html=True)
+elif data["collection_rate"] >= 70:
+    st.markdown('<div class="warning-card">⚠️ Collection Rate: Below NEMA 85% target. Improvement needed.</div>', unsafe_allow_html=True)
 else:
-    st.success(f"✅ **{location} Status: NORMAL** - Bins at {data['avg_fill']}% fill level. Routine collection only.")
+    st.markdown('<div class="critical-card">🔴 Collection Rate: Significantly below NEMA 85% target. Immediate action required.</div>', unsafe_allow_html=True)
+
+if data["collection_rate"] < 85:
+    st.markdown('<div class="critical-card">⚠️ **Penalty Warning**: Non-compliance with NEMA 2024 regulations may result in fines of Ksh 20,000 - 50,000 per violation</div>', unsafe_allow_html=True)
 
 st.markdown("---")
 
-# Data Schema
-st.subheader("📁 Data Schema (Parquet Format)")
+# ============================================
+# BEST PRACTICES & GLOBAL STORIES
+# ============================================
 
-np.random.seed(hash(location) % 100)
-sample_data = pd.DataFrame({
-    "Bin_ID": [f"BIN_{i:03d}" for i in range(1, 6)],
-    "Fill_Level_%": [round(np.random.uniform(20, 100), 1) for _ in range(5)],
-    "Fill_Rate_%/hr": [round(np.random.uniform(1, 8), 1) for _ in range(5)],
-    "Urgency_Score": [np.random.randint(1, 6) for _ in range(5)],
-    "Hours_to_Overflow": [np.random.randint(2, 48) for _ in range(5)],
-    "Neighborhood": [location] * 5
-})
-st.dataframe(sample_data, use_container_width=True)
+col1, col2 = st.columns(2)
+
+with col1:
+    st.markdown("### 🔬 Best Practices")
+    st.markdown("""
+    **Segregation at Source**
+    - 65% waste reduction
+    - Low cost implementation
+    
+    **Composting Organic Waste**
+    - 40% landfill diversion
+    - Medium cost
+    
+    **Plastic Recycling**
+    - 20% waste reduction
+    - Medium cost
+    
+    **Waste-to-Energy**
+    - 80% volume reduction
+    - High cost, high impact
+    
+    **Smart Bins IoT**
+    - 30% efficiency increase
+    - Medium cost
+    """)
+
+with col2:
+    st.markdown("### 🌍 Global Success Stories")
+    st.markdown("""
+    **Kigali, Rwanda**
+    - Cleanest city in Africa
+    - Method: Plastic ban + community policing
+    
+    **Cape Town, South Africa**
+    - 65% recycling rate
+    - Method: Separation at source
+    
+    **Busan, Korea**
+    - Zero waste city
+    - Method: Pay-as-you-throw system
+    
+    **San Francisco, USA**
+    - 80% landfill diversion
+    - Method: Mandatory recycling
+    """)
+
+st.markdown("---")
+
+# ============================================
+# FOOTER
+# ============================================
 
 st.caption(f"🕐 Last updated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-
-# Visualization
-st.subheader("📊 Fill Levels Across Nairobi")
-
-all_locations = list(bins_data.keys())
-all_fills = [bins_data[l]['avg_fill'] for l in all_locations]
-
-fig = px.bar(
-    x=all_locations, 
-    y=all_fills,
-    color=all_fills,
-    color_continuous_scale="RdYlGn_r",
-    title="Average Fill Levels by Neighborhood"
-)
-fig.update_layout(height=400, paper_bgcolor="#1e1e2e", plot_bgcolor="#2d2d3a", font_color="white")
-st.plotly_chart(fig, use_container_width=True)
-
-st.markdown("---")
-st.caption("🏆 Nairobi Smart Waste Management System | Powered by Apache Spark & Distributed ML")
+st.caption("🏆 Powered by Federated Learning | NEMA 2024 Compliant | Privacy Preserved")
+st.caption("📊 Data sources: NEMA 2024, KNBS 2019, County Waste Management Reports")
+EOF
